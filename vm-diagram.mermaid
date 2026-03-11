@@ -1,0 +1,99 @@
+graph TB
+    subgraph AWS["☁️ AWS Cloud"]
+        subgraph Region["📍 AWS Region (e.g. us-east-1)"]
+
+            subgraph IAM["🔐 IAM (Identity & Access Management)"]
+                Users["Users & Groups"]
+                Roles["IAM Roles & Policies"]
+            end
+
+            subgraph VPC["🌐 VPC (Virtual Private Cloud) - 10.0.0.0/16"]
+
+                IGW["🌍 Internet Gateway"]
+                NATGW["🔁 NAT Gateway"]
+                RT_Pub["Route Table (Public)"]
+                RT_Priv["Route Table (Private)"]
+
+                subgraph AZ1["Availability Zone 1"]
+
+                    subgraph PubSub1["🟢 Public Subnet - 10.0.1.0/24"]
+                        ALB["⚖️ Application<br/>Load Balancer"]
+                        BastionHost["🖥️ Bastion Host<br/>(EC2 - Jump Box)"]
+                    end
+
+                    subgraph PrivSub1["🔴 Private Subnet - 10.0.3.0/24"]
+                        EC2_1["🖥️ EC2 Instance<br/>(App Server)"]
+                        EC2_2["🖥️ EC2 Instance<br/>(App Server)"]
+                    end
+
+                    subgraph DBSub1["🟠 Database Subnet - 10.0.5.0/24"]
+                        RDS1["🗄️ RDS Database<br/>(Primary)"]
+                    end
+                end
+
+                subgraph AZ2["Availability Zone 2"]
+
+                    subgraph PubSub2["🟢 Public Subnet - 10.0.2.0/24"]
+                        ALB2["⚖️ ALB Node"]
+                    end
+
+                    subgraph PrivSub2["🔴 Private Subnet - 10.0.4.0/24"]
+                        EC2_3["🖥️ EC2 Instance<br/>(App Server)"]
+                    end
+
+                    subgraph DBSub2["🟠 Database Subnet - 10.0.6.0/24"]
+                        RDS2["🗄️ RDS Database<br/>(Standby)"]
+                    end
+                end
+
+                subgraph SecurityGroups["🛡️ Security Groups"]
+                    SG_ALB["SG: ALB<br/>Inbound: 80, 443"]
+                    SG_App["SG: App Servers<br/>Inbound: 8080 from ALB SG"]
+                    SG_DB["SG: Database<br/>Inbound: 3306 from App SG"]
+                    SG_Bastion["SG: Bastion<br/>Inbound: 22 from My IP"]
+                end
+
+                NACL["📋 Network ACLs<br/>(Subnet-level firewall)"]
+            end
+
+            S3["📦 S3 Bucket<br/>(Storage)"]
+            CW["📊 CloudWatch<br/>(Monitoring & Logs)"]
+        end
+    end
+
+    Internet["🌐 Internet / Users"]
+
+    Internet --> IGW
+    IGW --> RT_Pub
+    RT_Pub --> PubSub1
+    RT_Pub --> PubSub2
+    ALB --> EC2_1
+    ALB --> EC2_2
+    ALB --> EC2_3
+    PrivSub1 --> RT_Priv
+    PrivSub2 --> RT_Priv
+    RT_Priv --> NATGW
+    NATGW --> IGW
+    EC2_1 --> RDS1
+    EC2_2 --> RDS1
+    EC2_3 --> RDS2
+    RDS1 -.->|Replication| RDS2
+    Roles -.-> EC2_1
+    Roles -.-> EC2_2
+    Roles -.-> EC2_3
+    EC2_1 --> S3
+    BastionHost -->|SSH| EC2_1
+
+    style AWS fill:#232f3e,stroke:#ff9900,color:#fff
+    style Region fill:#1a2332,stroke:#527fff,color:#fff
+    style VPC fill:#0d1b2a,stroke:#00bcd4,color:#fff
+    style AZ1 fill:#1b2838,stroke:#4fc3f7,color:#fff
+    style AZ2 fill:#1b2838,stroke:#4fc3f7,color:#fff
+    style PubSub1 fill:#1b4332,stroke:#52b788,color:#fff
+    style PubSub2 fill:#1b4332,stroke:#52b788,color:#fff
+    style PrivSub1 fill:#4a1942,stroke:#e040fb,color:#fff
+    style PrivSub2 fill:#4a1942,stroke:#e040fb,color:#fff
+    style DBSub1 fill:#4a3000,stroke:#ff9800,color:#fff
+    style DBSub2 fill:#4a3000,stroke:#ff9800,color:#fff
+    style IAM fill:#3e1929,stroke:#e91e63,color:#fff
+    style SecurityGroups fill:#1a237e,stroke:#7986cb,color:#fff

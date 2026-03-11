@@ -1,0 +1,33 @@
+# =============================================================================
+# SERVICE - Stable address for your pods
+# =============================================================================
+# Pods get new IPs when they restart. A Service gives a STABLE name and IP
+# that always routes to the current healthy pods. Other apps (or Ingress)
+# talk to the Service, not to individual pods.
+#
+# Types:
+#   ClusterIP   = Only inside cluster (default). hello-api.hello-api.svc.cluster.local
+#   NodePort    = Expose on each node's IP on a port (e.g. 30080)
+#   LoadBalancer = Cloud creates a load balancer (e.g. AWS ALB) - external traffic
+# =============================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-api
+  namespace: hello-api
+  labels:
+    app: hello-api
+spec:
+  type: ClusterIP
+  # ClusterIP = internal only. Use Ingress or LoadBalancer for external access.
+
+  selector:
+    app: hello-api
+  # selector: Service sends traffic to all pods with this label.
+
+  ports:
+    - port: 80
+      targetPort: 3000
+      protocol: TCP
+      name: http
+  # port 80 = what callers use. targetPort 3000 = container port.

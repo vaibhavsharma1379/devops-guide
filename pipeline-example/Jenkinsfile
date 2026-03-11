@@ -1,0 +1,151 @@
+// =============================================================================
+// JENKINSFILE - Pipeline as Code
+// =============================================================================
+// This file defines the entire CI/CD pipeline. Jenkins runs it when:
+//   - A webhook fires (e.g. on git push), or
+//   - Someone clicks "Build Now"
+// Every stage runs in order. If one fails, the pipeline stops (unless you
+// use post { always { ... } }). We use Declarative Pipeline syntax.
+// =============================================================================
+
+pipeline {
+  agent any
+  // agent any = run on any available Jenkins agent (node) that has Docker + kubectl.
+
+  environment {
+    // These are available in every stage as env.REGISTRY, env.IMAGE_NAME, etc.
+    REGISTRY     = 'myregistry.com'           // Your Docker registry (Docker Hub, ECR, Harbor)
+    IMAGE_NAME   = 'hello-api'                 // Name of the image we build
+    K8S_NAMESPACE = 'hello-api'                // Kubernetes namespace to deploy to
+    // In real setup, use Jenkins Credentials for REGISTRY_USER, REGISTRY_PASS, kubeconfig.
+  }
+
+  options {
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+    // Keep only last 10 builds to save disk.
+    timeout(time: 30, unit: 'MINUTES')
+    // Fail the whole pipeline if it runs longer than 30 minutes.
+  }
+
+  stages {
+
+    // -------------------------------------------------------------------------
+    // STAGE 1: CHECKOUT
+    // -------------------------------------------------------------------------
+    // Get the source code from Git. Jenkins checks out the commit/branch that
+    // triggered the build (e.g. main, or the PR branch). Without this, we have
+    // nothing to build.
+    // -------------------------------------------------------------------------
+    stage('Checkout') {
+      steps {
+        checkout scm
+        // checkout scm = clone the repo that triggered this job (same branch/commit).
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 2: BUILD (install deps / compile)
+    // -------------------------------------------------------------------------
+    // For Node: we only install deps and run tests. The actual "artifact" for
+    // a Node app is the source + node_modules; we package that in Docker later.
+    // For Java you would run: sh 'mvn clean package -DskipTests'
+    // For Go: sh 'go build -o myapp .'
+    // -------------------------------------------------------------------------
+    stage('Build') {
+      steps {
+        dir('app') {
+          sh 'npm install'
+          // Install dependencies. In production you might use ci (faster, stricter).
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 3: TEST
+    // -------------------------------------------------------------------------
+    // Run unit/integration tests. If this fails, we do NOT want to deploy.
+    // Jenkins will mark the build as FAILED and stop here.
+    // -------------------------------------------------------------------------
+    stage('Test') {
+      steps {
+        dir('app') {
+          sh 'npm test'
+          // Our test.js runs; in real app: npm test runs Jest/Mocha etc.
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 4: DOCKER BUILD & PUSH
+    // -------------------------------------------------------------------------
+    // We build a Docker image from the Dockerfile, tag it with something unique
+    // (here: build number), then push to the registry. Kubernetes will later
+    // pull this exact image. Same image = same behavior everywhere.
+    // -------------------------------------------------------------------------
+    stage('Docker Build & Push') {
+      steps {
+        script {
+          def tag = "${env.BUILD_NUMBER}"
+          // BUILD_NUMBER is set by Jenkins (1, 2, 3, ...). You could use git commit SHA instead.
+
+          sh """
+            docker build -t ${REGISTRY}/${IMAGE_NAME}:${tag} -f Dockerfile ./app
+          """
+          // -t = tag. We build from ./app so COPY . . in Dockerfile gets app content.
+          // -f Dockerfile = use our Dockerfile (if not in app dir you'd point to it).
+
+          sh """
+            docker push ${REGISTRY}/${IMAGE_NAME}:${tag}
+          """
+          // Push to registry. Jenkins agent must be logged in (docker login or credentials).
+
+          env.IMAGE_TAG = tag
+          // Save for next stage so we can tell K8s which image to use.
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // STAGE 5: DEPLOY TO KUBERNETES
+    // -------------------------------------------------------------------------
+    // We tell Kubernetes: "Use the new image for the hello-api Deployment."
+    // Kubernetes does a rolling update: starts new pods with the new image,
+    // waits for them to be ready, then terminates old pods. Zero downtime.
+    // -------------------------------------------------------------------------
+    stage('Deploy to Kubernetes') {
+      steps {
+        script {
+          sh """
+            kubectl set image deployment/hello-api \
+              hello-api=${REGISTRY}/${IMAGE_NAME}:${env.IMAGE_TAG} \
+              -n ${K8S_NAMESPACE}
+          """
+          // kubectl set image = change the image of a Deployment's container.
+          // Deployment name = hello-api, container name = hello-api (see deployment.yaml).
+
+          sh """
+            kubectl rollout status deployment/hello-api -n ${K8S_NAMESPACE} --timeout=120s
+          """
+          // Wait until the rolling update is done (or fail if it takes > 120s).
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // POST ACTIONS - Run after all stages (or after failure)
+  // ---------------------------------------------------------------------------
+  post {
+    success {
+      echo "Pipeline succeeded. App deployed as ${REGISTRY}/${IMAGE_NAME}:${env.IMAGE_TAG}"
+      // You could send Slack/email notification here.
+    }
+    failure {
+      echo "Pipeline failed. Check logs above."
+    }
+    always {
+      // always: run even if build failed (e.g. clean up, publish test report).
+      // echo "Cleanup or report step"
+    }
+  }
+}

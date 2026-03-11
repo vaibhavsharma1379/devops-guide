@@ -1,0 +1,35 @@
+# =============================================================================
+# INGRESS - HTTP/HTTPS routing from outside into the cluster
+# =============================================================================
+# Ingress is the "front door" for HTTP traffic. It routes by hostname or path:
+#   hello-api.example.com  -> hello-api Service
+#   /api/v1/*              -> api Service
+# On AWS, an Ingress Controller (e.g. AWS Load Balancer Controller) creates
+# an ALB and configures it from this Ingress. You need the controller installed.
+#
+# If you don't have Ingress controller, you can use Service type LoadBalancer
+# instead to get a direct external IP/URL.
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hello-api
+  namespace: hello-api
+  annotations:
+    # AWS: create ALB, use cert from ACM (adjust for your cert ARN)
+    # kubernetes.io/ingress.class: alb
+    # alb.ingress.kubernetes.io/scheme: internet-facing
+    # alb.ingress.kubernetes.io/target-type: ip
+spec:
+  # ingressClassName: alb   # uncomment if using AWS ALB Ingress Controller
+  rules:
+    - host: hello-api.example.com   # change to your domain or remove for default
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hello-api
+                port:
+                  number: 80

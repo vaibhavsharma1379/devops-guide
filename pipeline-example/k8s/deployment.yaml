@@ -1,0 +1,80 @@
+# =============================================================================
+# DEPLOYMENT - The heart of running your app in Kubernetes
+# =============================================================================
+# A Deployment is a "controller" that says: "Keep N copies (replicas) of this
+# app running." If a pod dies, the Deployment creates a new one. When you
+# update the image tag, it does a ROLLING UPDATE: new pods with new image
+# replace old ones one by one, so there is no downtime.
+#
+# Key fields explained:
+#   spec.replicas        = How many copies of your app to run
+#   spec.template        = The "pod template" - what each pod looks like
+#   spec.selector       = How the Deployment finds the pods it manages
+#   image (below)       = Pipeline will replace :TAG with actual build tag
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-api
+  namespace: hello-api
+  labels:
+    app: hello-api
+spec:
+  replicas: 2
+  # replicas: 2 means "always run 2 pods". If one crashes, K8s starts another.
+
+  selector:
+    matchLabels:
+      app: hello-api
+  # selector: Deployment finds pods with this label. It only manages those pods.
+
+  template:
+    metadata:
+      labels:
+        app: hello-api
+    spec:
+      containers:
+        - name: hello-api
+          # Image tag is replaced by pipeline (e.g. myreg.io/hello-api:42)
+          image: myregistry.com/hello-api:latest
+          imagePullPolicy: Always
+          # imagePullPolicy: Always = always pull before starting (get latest tag).
+
+          ports:
+            - containerPort: 3000
+          # containerPort: tells K8s this container listens on 3000 (for Service).
+
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: PORT
+              value: "3000"
+            - name: APP_VERSION
+              value: "1.0.0"
+              # In pipeline you could inject build number via a ConfigMap or patch.
+          # env: environment variables for the app. Can also use ConfigMap/Secret.
+
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
+          # resources: K8s uses this to schedule pods and avoid one app eating all CPU.
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # livenessProbe: if /health fails, K8s restarts the container.
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # readinessProbe: if /health fails, pod is removed from Service (no traffic).

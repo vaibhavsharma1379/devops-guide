@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jenkins CI/CD — Visual Diagrams</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 900px; margin: 0 auto; padding: 24px; background: #f8f9fa; color: #1a1a1a; }
+    h1 { color: #0d47a1; border-bottom: 2px solid #0d47a1; padding-bottom: 8px; }
+    h2 { color: #1565c0; margin-top: 32px; }
+    .diagram { background: #fff; border-radius: 8px; padding: 24px; margin: 16px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .mermaid { display: flex; justify-content: center; }
+    p { line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <h1>Jenkins CI/CD — How It Works (Diagrams)</h1>
+  <p>Open this file in a browser to see the flow. Use with <code>jenkins-cicd-guide.md</code> for full explanation and interview prep.</p>
+
+  <h2>1. High-level CI/CD flow</h2>
+  <div class="diagram">
+    <div class="mermaid">
+flowchart LR
+    subgraph Dev
+        A[Developer] --> B[Git Push]
+    end
+    subgraph CI_CD["Jenkins CI/CD"]
+        B --> C[Build]
+        C --> D[Test]
+        D --> E[Package]
+        E --> F[Deploy]
+    end
+    subgraph Runtime["Production"]
+        F --> G[Docker]
+        G --> H[Kubernetes]
+    end
+    </div>
+  </div>
+
+  <h2>2. Jenkins pipeline stages</h2>
+  <div class="diagram">
+    <div class="mermaid">
+flowchart TD
+    subgraph Trigger
+        T1[Git Push / Webhook]
+    end
+    subgraph Jenkins["Jenkins Pipeline"]
+        T1 --> S1[1. Checkout Code]
+        S1 --> S2[2. Build]
+        S2 --> S3[3. Run Tests]
+        S3 --> S4[4. Build Docker Image]
+        S4 --> S5[5. Push to Registry]
+        S5 --> S6[6. Deploy to K8s]
+    end
+    subgraph External["Outside Jenkins"]
+        S5 --> Reg[Docker Registry]
+        S6 --> K8s[Kubernetes Cluster]
+    end
+    </div>
+  </div>
+
+  <h2>3. Docker in the pipeline</h2>
+  <div class="diagram">
+    <div class="mermaid">
+flowchart LR
+    subgraph Build["Jenkins"]
+        A[Source Code] --> B[docker build]
+        B --> C[Image: myapp:tag]
+    end
+    subgraph Registry
+        C --> D[Docker Registry]
+    end
+    subgraph Run["Any Server / K8s"]
+        D --> E[docker pull]
+        E --> F[Container Running]
+    end
+    </div>
+  </div>
+
+  <h2>4. Kubernetes deployment from Jenkins</h2>
+  <div class="diagram">
+    <div class="mermaid">
+flowchart TD
+    subgraph Jenkins
+        J1[Pipeline] --> J2[Build & Push Image]
+        J2 --> J3[Update K8s]
+        J3 --> J4[kubectl apply / Helm]
+    end
+    subgraph Kubernetes["Kubernetes Cluster"]
+        J4 --> K1[Deployment]
+        K1 --> K2[Pods pull new image]
+        K2 --> K3[Rolling Update]
+        K3 --> K4[App Live]
+    end
+    </div>
+  </div>
+
+  <h2>5. End-to-end flow</h2>
+  <div class="diagram">
+    <div class="mermaid">
+flowchart TB
+    subgraph Dev["Developer"]
+        D1[Code Change]
+        D1 --> D2[git push]
+    end
+    subgraph Jenkins["Jenkins"]
+        D2 --> W[Webhook]
+        W --> P[Pipeline]
+        P --> C1[Checkout]
+        C1 --> C2[Build]
+        C2 --> C3[Test]
+        C3 --> C4[Docker Build]
+        C4 --> C5[Push Registry]
+        C5 --> C6[Deploy K8s]
+    end
+    subgraph Infra["Infrastructure"]
+        C5 --> R[(Registry)]
+        C6 --> K[Kubernetes]
+        K --> Pod1[Pod]
+        K --> Pod2[Pod]
+        K --> Pod3[Pod]
+    end
+    </div>
+  </div>
+
+  <script>
+    mermaid.initialize({ startOnLoad: true, theme: 'neutral' });
+  </script>
+</body>
+</html>

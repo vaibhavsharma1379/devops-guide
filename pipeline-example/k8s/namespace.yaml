@@ -1,0 +1,14 @@
+# =============================================================================
+# NAMESPACE - Why we use it
+# =============================================================================
+# A namespace is like a folder inside the cluster. It isolates resources:
+#   - dev, staging, prod can live in separate namespaces
+#   - You can set quotas (e.g. prod can use max 10 CPU)
+#   - kubectl get pods -n production  (only see prod pods)
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hello-api
+  labels:
+    app: hello-api
